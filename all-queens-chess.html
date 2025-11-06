@@ -5,48 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>All-Queens Chess</title>
 <style>
-  body {
-    font-family: Arial, sans-serif;
-    background: linear-gradient(120deg, #e0f7fa, #ffe0b2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 0;
-    padding: 20px;
-  }
-  h1 {
-    color: #00796b;
-    text-shadow: 1px 1px 2px #00000033;
-  }
-  #chessboard {
-    display: grid;
-    grid-template-columns: repeat(8, 60px);
-    grid-template-rows: repeat(8, 60px);
-    gap: 0;
-    border: 3px solid #00796b;
-  }
-  .square {
-    width: 60px;
-    height: 60px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 36px;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .white {
-    background-color: #f0d9b5;
-  }
-  .black {
-    background-color: #b58863;
-  }
-  .highlight {
-    background-color: #80deea !important;
-  }
-  .selected {
-    background-color: #ffcc80 !important;
-  }
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(120deg, #e0f7fa, #ffe0b2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 20px;
+}
+h1 {
+  color: #00796b;
+  text-shadow: 1px 1px 2px #00000033;
+}
+#chessboard {
+  display: grid;
+  grid-template-columns: repeat(8, 60px);
+  grid-template-rows: repeat(8, 60px);
+  gap: 0;
+  border: 3px solid #00796b;
+}
+.square {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 36px;
+  cursor: pointer;
+  transition: background 0.2s;
+  user-select: none;
+}
+.white {
+  background-color: #f0d9b5;
+}
+.black {
+  background-color: #b58863;
+}
+.highlight {
+  background-color: #80deea !important;
+}
+.selected {
+  background-color: #ffcc80 !important;
+}
+#turnText {
+  margin-top: 15px;
+  font-size: 20px;
+  font-weight: bold;
+}
 </style>
 </head>
 <body>
@@ -63,6 +69,7 @@ let board = [];
 let turnWhite = true;
 let selected = null;
 let validMoves = [];
+let gameOver = false;
 
 const piecesUnicode = {
   "white_king": "♔",
@@ -75,13 +82,9 @@ const piecesUnicode = {
 // Initialize board
 function initBoard() {
   board = Array(8).fill().map(() => Array(8).fill("empty"));
-  // White pieces
-  board[0] = Array(8).fill("white_queen");
-  board[0][4] = "white_king";
+  board[0] = Array(8).fill("white_queen"); board[0][4] = "white_king";
   board[1] = Array(8).fill("white_queen");
-  // Black pieces
-  board[7] = Array(8).fill("black_queen");
-  board[7][4] = "black_king";
+  board[7] = Array(8).fill("black_queen"); board[7][4] = "black_king";
   board[6] = Array(8).fill("black_queen");
 }
 
@@ -96,19 +99,8 @@ function renderBoard() {
       square.textContent = piecesUnicode[board[r][c]];
       square.dataset.row = r;
       square.dataset.col = c;
-
-      // Highlight selected piece
-      if (selected && selected[0] === r && selected[1] === c) {
-        square.classList.add("selected");
-      }
-
-      // Highlight valid moves
-      for (let mv of validMoves) {
-        if (mv[0] === r && mv[1] === c) {
-          square.classList.add("highlight");
-        }
-      }
-
+      if (selected && selected[0] === r && selected[1] === c) square.classList.add("selected");
+      for (let mv of validMoves) if (mv[0] === r && mv[1] === c) square.classList.add("highlight");
       square.addEventListener("click", () => handleClick(r, c));
       boardDiv.appendChild(square);
     }
@@ -120,63 +112,117 @@ const queenDirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
 const knightDirs = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
 
 // Get moves
-function getMoves(r, c) {
-  const piece = board[r][c];
+function getMoves(r, c, tempBoard = board) {
+  const piece = tempBoard[r][c];
   let moves = [];
-
   if (piece.includes("queen")) {
     for (let [dr, dc] of queenDirs) {
-      let nr = r+dr, nc = c+dc;
-      while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-        if (board[nr][nc] === "empty") moves.push([nr,nc]);
+      let nr=r+dr, nc=c+dc;
+      while (nr>=0 && nr<8 && nc>=0 && nc<8) {
+        if (tempBoard[nr][nc]==="empty") moves.push([nr,nc]);
         else {
-          if (board[nr][nc].startsWith("white") !== piece.startsWith("white")) moves.push([nr,nc]);
+          if (tempBoard[nr][nc].startsWith("white") !== piece.startsWith("white")) moves.push([nr,nc]);
           break;
         }
-        nr += dr; nc += dc;
+        nr+=dr; nc+=dc;
       }
     }
   } else if (piece.includes("king")) {
     for (let [dr, dc] of knightDirs) {
-      let nr = r+dr, nc = c+dc;
+      let nr=r+dr, nc=c+dc;
       if (nr>=0 && nr<8 && nc>=0 && nc<8) {
-        if (board[nr][nc] === "empty" || board[nr][nc].startsWith("white") !== piece.startsWith("white")) {
-          moves.push([nr,nc]);
-        }
+        if (tempBoard[nr][nc]==="empty" || tempBoard[nr][nc].startsWith("white") !== piece.startsWith("white")) moves.push([nr,nc]);
       }
     }
   }
   return moves;
 }
 
+// Deep copy board
+function copyBoard(b) {
+  return b.map(row => [...row]);
+}
+
+// Find king
+function findKing(white, b=board) {
+  let target = white ? "white_king" : "black_king";
+  for (let r=0;r<8;r++) for (let c=0;c<8;c++) if (b[r][c]===target) return [r,c];
+  return null;
+}
+
+// Check if player is in check
+function isInCheck(white, b=board) {
+  let [kr,kc] = findKing(white,b);
+  if (kr===null) return true;
+  for (let r=0;r<8;r++) {
+    for (let c=0;c<8;c++) {
+      let piece = b[r][c];
+      if (piece !== "empty" && piece.startsWith(white?"black":"white")) {
+        let moves = getMoves(r,c,b);
+        for (let [mr, mc] of moves) if (mr===kr && mc===kc) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Safe moves that don’t leave king in check
+function safeMoves(r,c) {
+  let moves = getMoves(r,c);
+  let piece = board[r][c];
+  let safe = [];
+  for (let [tr,tc] of moves) {
+    let temp = copyBoard(board);
+    temp[tr][tc] = piece; temp[r][c] = "empty";
+    if (!isInCheck(turnWhite,temp)) safe.push([tr,tc]);
+  }
+  return safe;
+}
+
+// Check for checkmate
+function isCheckmate(white) {
+  for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+    if (board[r][c]!=="empty" && board[r][c].startsWith(white?"white":"black")) {
+      if (safeMoves(r,c).length>0) return false;
+    }
+  }
+  return isInCheck(white);
+}
+
 // Handle click
-function handleClick(r, c) {
+function handleClick(r,c) {
+  if (gameOver) return;
   const piece = board[r][c];
   if (selected) {
     for (let mv of validMoves) {
       if (mv[0]===r && mv[1]===c) {
         board[r][c] = board[selected[0]][selected[1]];
         board[selected[0]][selected[1]] = "empty";
-        turnWhite = !turnWhite;
+        if (isCheckmate(!turnWhite)) {
+          renderBoard();
+          alert((turnWhite?"White":"Black")+" wins by checkmate!");
+          gameOver=true;
+          return;
+        }
+        turnWhite=!turnWhite;
         turnText.textContent = turnWhite ? "White's turn" : "Black's turn";
-        selected = null;
-        validMoves = [];
+        selected=null; validMoves=[];
         renderBoard();
         return;
       }
     }
-    selected = null;
-    validMoves = [];
-  } else if (piece !== "empty" && piece.startsWith(turnWhite ? "white" : "black")) {
-    selected = [r,c];
-    validMoves = getMoves(r,c);
+    selected=null; validMoves=[];
+  } else if (piece!=="empty" && piece.startsWith(turnWhite?"white":"black")) {
+    selected=[r,c];
+    validMoves=safeMoves(r,c);
   }
   renderBoard();
 }
 
-// Initialize
+// Initialize game
 initBoard();
 renderBoard();
 </script>
 </body>
 </html>
+
