@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>All-Queens Chess</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(120deg, #e0f7fa, #ffe0b2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 {
+    color: #00796b;
+    text-shadow: 1px 1px 2px #00000033;
+  }
+  #chessboard {
+    display: grid;
+    grid-template-columns: repeat(8, 60px);
+    grid-template-rows: repeat(8, 60px);
+    gap: 0;
+    border: 3px solid #00796b;
+  }
+  .square {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 36px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .white {
+    background-color: #f0d9b5;
+  }
+  .black {
+    background-color: #b58863;
+  }
+  .highlight {
+    background-color: #80deea !important;
+  }
+  .selected {
+    background-color: #ffcc80 !important;
+  }
+</style>
+</head>
+<body>
+
+<h1>All-Queens Chess</h1>
+<div id="chessboard"></div>
+<p id="turnText">White's turn</p>
+
+<script>
+const boardDiv = document.getElementById("chessboard");
+const turnText = document.getElementById("turnText");
+
+let board = [];
+let turnWhite = true;
+let selected = null;
+let validMoves = [];
+
+const piecesUnicode = {
+  "white_king": "♔",
+  "white_queen": "♕",
+  "black_king": "♚",
+  "black_queen": "♛",
+  "empty": ""
+};
+
+// Initialize board
+function initBoard() {
+  board = Array(8).fill().map(() => Array(8).fill("empty"));
+  // White pieces
+  board[0] = Array(8).fill("white_queen");
+  board[0][4] = "white_king";
+  board[1] = Array(8).fill("white_queen");
+  // Black pieces
+  board[7] = Array(8).fill("black_queen");
+  board[7][4] = "black_king";
+  board[6] = Array(8).fill("black_queen");
+}
+
+// Render board
+function renderBoard() {
+  boardDiv.innerHTML = "";
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const square = document.createElement("div");
+      square.classList.add("square");
+      square.classList.add((r+c)%2===0 ? "white" : "black");
+      square.textContent = piecesUnicode[board[r][c]];
+      square.dataset.row = r;
+      square.dataset.col = c;
+
+      // Highlight selected piece
+      if (selected && selected[0] === r && selected[1] === c) {
+        square.classList.add("selected");
+      }
+
+      // Highlight valid moves
+      for (let mv of validMoves) {
+        if (mv[0] === r && mv[1] === c) {
+          square.classList.add("highlight");
+        }
+      }
+
+      square.addEventListener("click", () => handleClick(r, c));
+      boardDiv.appendChild(square);
+    }
+  }
+}
+
+// Direction vectors
+const queenDirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+const knightDirs = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+
+// Get moves
+function getMoves(r, c) {
+  const piece = board[r][c];
+  let moves = [];
+
+  if (piece.includes("queen")) {
+    for (let [dr, dc] of queenDirs) {
+      let nr = r+dr, nc = c+dc;
+      while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+        if (board[nr][nc] === "empty") moves.push([nr,nc]);
+        else {
+          if (board[nr][nc].startsWith("white") !== piece.startsWith("white")) moves.push([nr,nc]);
+          break;
+        }
+        nr += dr; nc += dc;
+      }
+    }
+  } else if (piece.includes("king")) {
+    for (let [dr, dc] of knightDirs) {
+      let nr = r+dr, nc = c+dc;
+      if (nr>=0 && nr<8 && nc>=0 && nc<8) {
+        if (board[nr][nc] === "empty" || board[nr][nc].startsWith("white") !== piece.startsWith("white")) {
+          moves.push([nr,nc]);
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+// Handle click
+function handleClick(r, c) {
+  const piece = board[r][c];
+  if (selected) {
+    for (let mv of validMoves) {
+      if (mv[0]===r && mv[1]===c) {
+        board[r][c] = board[selected[0]][selected[1]];
+        board[selected[0]][selected[1]] = "empty";
+        turnWhite = !turnWhite;
+        turnText.textContent = turnWhite ? "White's turn" : "Black's turn";
+        selected = null;
+        validMoves = [];
+        renderBoard();
+        return;
+      }
+    }
+    selected = null;
+    validMoves = [];
+  } else if (piece !== "empty" && piece.startsWith(turnWhite ? "white" : "black")) {
+    selected = [r,c];
+    validMoves = getMoves(r,c);
+  }
+  renderBoard();
+}
+
+// Initialize
+initBoard();
+renderBoard();
+</script>
+</body>
+</html>
